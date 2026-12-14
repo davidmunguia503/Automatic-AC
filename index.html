@@ -243,11 +243,11 @@
           <td><a href="https://store-usa.arduino.cc/products/arduino-uno-rev3">Arduino Store</a></td>
         </tr>
         <tr>
-          <td>HC-SR04 Ultrasonic Sensor</td>
+          <td>HC-SR501 Sensor</td>
           <td>1</td>
           <td>$3.95</td>
           <td>$3.95</td>
-          <td><a href="https://www.adafruit.com/product/3942">Adafruit</a></td>
+          <td><a href="https://www.pishop.ca/product/hc-sr501-pyroelectric-infrared-pir-motion-sensor-detector-module/">Pishop</a></td>
         </tr>
         <tr>
           <td>LCD</td>
@@ -257,11 +257,11 @@
           <td><a href="https://store-usa.arduino.cc/products/16x2-lcd-display-with-i-c-interface?queryID=956642c346ee45d09d3731ae9636ef13">Arduino Store</a></td>
         </tr>
         <tr>
-          <td>Large DC motor</td>
+          <td>Motor and Fan</td>
           <td>1</td>
-          <td>$5.50</td>
-          <td>$5.50</td>
-          <td><a href="https://leeselectronic.com/en/product/47532-plastic-gear-motor-90-deg-output-6v-dual-shaft.html">Lee's Electronics</a></td>
+          <td>$15.92</td>
+          <td>$15.92</td>
+          <td><a href="https://www.kiwi-electronics.com/en/grove-mini-fan-v1-1-2394?search=grove-mini%20fan">Kiwi Electronics</a></td>
         </tr>
          <tr>
           <td>Potentiometer</td>
@@ -305,13 +305,6 @@
           <td>$5.99</td>
           <td><a href="https://addison-electronique.com/fr/module-de-controleur-de-moteur-a-double-pont-en-h-5v-a-35v-25w.html?srsltid=AYCX9vJiZG9uDaNEB6HvzlUiUpBxBhSrGe7ry4Gex46iOzf8uYnnNDA0eS8">Addison</a></td>
         </tr>
-         <tr>
-          <td>Buzzer</td>
-          <td>1</td>
-          <td>$1.95</td>
-          <td>$1.95</td>
-          <td><a href="https://www.kge.ca/en/product/electronics/21488-piezo-electronic-buzzer-4khz-3v-75dba.html">KGE</a></td>
-        </tr>
         <tr>
           <td>Breadboard</td>
           <td>1</td>
@@ -331,7 +324,7 @@
       <tfoot>
         <tr>
           <td colspan="3">Estimated Total</td>
-          <td>$58.19</td>
+          <td>$66.66</td>
           <td>—</td>
         </tr>
       </tfoot>
@@ -340,14 +333,13 @@
 
   <section id="prototype">
     <h2>Prototype</h2>
-    <p>The following image shows the assembled prototype on a breadboard.</p>
+    <p>The following image shows the assembled prototype.</p>
     <img id="prototypeImage" src="prototype.jpg" alt="Collision warning system prototype">
   </section>
 
   <section id="code">
     <h2>Arduino Code</h2>
-    <p>The following Arduino code controls the system, lighting LEDs and activating the buzzer based on distance
-      readings from the HC-SR04 sensor.</p>
+    <p>The following Arduino code controls the fan to spin based on the data from the digital temperature sensor and the HC-SR501.</p>
     <div class="code-container" style="position: relative;">
       <button class="copy-btn" onclick="copyCode()" style="position:absolute; top:8px; right:8px; z-index:10;">
         Copy
@@ -356,78 +348,143 @@
       <pre class="line-numbers">
 
   <code id="arduinoCode" class="language-cpp">
-// Collision Warning System with Distance Sensor (HC-SR04)
-// Author: Ana Rodrigues
-// Oct 2, 2025
-// Object is farther than 50cm: Green LED lights up
-// Object is closer than 50 cm, but more than 10cm away: Yellow LED lights, buzzer plays 300Hz tone
-// Object is closer than 10cm: Red LED lights up, buzzer plays 500Hz tone
+#include <LiquidCrystal.h>
 
-//LED pins
-const int greenLED = 2;
-const int yellowLED = 3;
-const int redLED = 4;
+// LCD connections
 
-// Ultrasonic sensor pins
-const int trigPin = 9;
-const int echoPin = 10;
+LiquidCrystal lcd(12, 11, 5, 4, 3, 2);
 
-// Passive buzzer pin
-const int buzzer = 11;
+// Sensor and fan pins
+
+const int tempPin = A0;
+
+const int pirPin = 8;
+
+const int fanPin = 9;
+
+// KY-028 calibration
+const float rawAt20 = 215;
+
+const float rawAt30 = 195;
+
+// Motion memory: 10 seconds
+
+const unsigned long motionDelay = 10000;
+
+unsigned long lastMotion = 0;
 
 void setup() {
-  pinMode(greenLED, OUTPUT);
-  pinMode(yellowLED, OUTPUT);
-  pinMode(redLED, OUTPUT);
-  pinMode(trigPin, OUTPUT);
-  pinMode(echoPin, INPUT);
-  Serial.begin(9600);
+
+ pinMode(pirPin, INPUT);
+
+ pinMode(fanPin, OUTPUT);
+
+ lcd.begin(16, 2);
+
+ Serial.begin(9600);
+
+ lcd.print("Automatic AC");
+
+ lcd.setCursor(0, 1);
+
+ lcd.print("Initializing...");
+ delay(2000);
+ lcd.clear();
+
 }
 
 void loop() {
-  // Measure distance
-  digitalWrite(trigPin, LOW);
-  delayMicroseconds(2);
-  digitalWrite(trigPin, HIGH);
-  delayMicroseconds(10);
-  digitalWrite(trigPin, LOW);
 
-  long duration = pulseIn(echoPin, HIGH);
-  long distance = duration * 0.034 / 2;
+ // Read temperature
 
-  Serial.print("Distance: ");
-  Serial.print(distance);
-  Serial.println(" cm");
-  
-  //Error in measurement:
-  if (distance <= 0)
-    return;
+ int raw = analogRead(tempPin);
 
-  //Too close:
-  if (distance <= 10) {
-    digitalWrite(greenLED, LOW);
-    digitalWrite(yellowLED, LOW);
-    digitalWrite(redLED, HIGH);
-    tone(buzzer, 500); // Play 500Hz tone
-    return;
-  }
+ float temperature = 20.0 +
 
-  //Midrange:
-  if (distance <= 30) {
-    digitalWrite(greenLED, LOW);
-    digitalWrite(yellowLED, HIGH);
-    digitalWrite(redLED, LOW);
-    tone(buzzer, 300); // Play 300Hz tone
-    return;
-  }
+ (rawAt20 - raw) * 10.0 / (rawAt20 - rawAt30);
 
-  //Normal status:
-  digitalWrite(greenLED, HIGH);
-  digitalWrite(yellowLED, LOW);
-  digitalWrite(redLED, LOW);
-  noTone(buzzer); // stop buzzer
+ // Read PIR sensor
 
-  delay(100);
+ int motion = digitalRead(pirPin);
+
+ // Remember last motion detection
+
+ if (motion == HIGH) {
+
+ lastMotion = millis();
+ }
+
+ // Check 10-second motion memory
+
+ bool personPresent =
+ (millis() - lastMotion < motionDelay);
+
+ // Determine fan speed
+ int fanSpeed = 0;
+ if (personPresent) {
+ if (temperature >= 15) {
+
+  fanSpeed = 255;
+ }
+
+ else if (temperature >= 14) {
+
+  fanSpeed = 190;
+ }
+
+ else if (temperature >= 13) {
+  fanSpeed = 130;
+ }
+
+ else if (temperature >= 12) {
+  fanSpeed = 90;
+ }
+ }
+
+ // Control fan
+
+ analogWrite(fanPin, fanSpeed);
+
+ // Display temperature
+
+ lcd.setCursor(0, 0);
+
+ lcd.print("Temp: ");
+
+ lcd.print(temperature, 1);
+
+ lcd.print((char)223);
+
+ lcd.print("C ");
+
+ // Display actual PIR reading and fan status
+
+ lcd.setCursor(0, 1);
+
+ lcd.print("M:");
+
+ lcd.print(motion);
+
+ lcd.print(" Fan:");
+ if (fanSpeed > 0) {
+
+ lcd.print("ON ");
+ }
+ else {
+ lcd.print("OFF");
+ }
+
+ // Serial monitor
+
+ Serial.print("Temperature: ");
+ Serial.print(temperature);
+ Serial.print(" C | Motion: ");
+ Serial.print(motion);
+ Serial.print(" | Person Present: ");
+ Serial.print(personPresent);
+ Serial.print(" | Fan PWM: ");
+ Serial.println(fanSpeed);
+ delay(500);
 }
     </code>
   </pre>
@@ -446,8 +503,7 @@ void loop() {
 
   <section id="conclusion">
     <h2>Conclusion</h2>
-    <p>The system effectively demonstrates distance-based alerting using Arduino. It’s affordable, educational, and
-      sustainable through reusable components.</p>
+    <p>The project controls the fan and its speed based on the temperature and HC-SR501. By only activating when a person is detected and controling the speed with the temperature it saves on energy</p>
   </section>
 
   <section id="references">
